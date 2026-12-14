@@ -112,6 +112,7 @@
 - Avoid duplicate bookmarks on first sync and show updated bookmark excerpts from the server.
 - Keep menu interruptions from inflating session and saved EPUB reading speed.
 - Refresh the automatic finish date when you finish a book again, while keeping dates you set yourself.
+- Stop the Plugin Hub from showing a memory error when opening the next page on X3 (#1006).
 
 ## [v2.0.0] - 2026-11-24
 

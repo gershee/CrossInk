@@ -74,6 +74,11 @@ constexpr size_t MAX_BROWSE_RESPONSE = 1024 * 1024;
 constexpr size_t MAX_BROWSE_LIST_INDEX_RESPONSE = 16 * 1024;
 constexpr size_t MAX_BROWSE_LISTS = 16;
 constexpr size_t MAX_ITEM_DETAILS_RESPONSE = 8 * 1024;
+// Headroom beyond the row array for the bounded parser capture (24 KB) +
+// Expat/JSON state + row strings; the old flat 64 KB left only ~2 KB of margin
+// against the ~66 KB free heap an X3 has with Wi-Fi up, so page 2 of the
+// Plugin Hub hit STR_MEMORY_ERROR (issue #1006).
+constexpr size_t CATALOG_PARSE_HEADROOM = 48 * 1024;
 constexpr auto DETAIL_DESCRIPTION = JsonListParser::F_URL;
 constexpr auto DETAIL_REPOSITORY = JsonListParser::F_BASE;
 constexpr auto DETAIL_PAGE_URL = JsonListParser::F_URL;
@@ -896,10 +901,12 @@ void PluginCatalogActivity::clearItems() {
 bool PluginCatalogActivity::allocateItems(const size_t capacity) {
   clearItems();
   if (auto* fcm = renderer.getFontCacheManager()) fcm->releaseSdFontCaches();
+  const size_t bytes = capacity * sizeof(Item);
+  LOG_INF("PCAT", "allocateItems cap=%u bytes=%u free=%u maxAlloc=%u", static_cast<unsigned>(capacity),
+          static_cast<unsigned>(bytes), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   // Reserve headroom for the bounded parser captures (24 KB), Expat, row
   // labels and the UI. This is a preflight hint; the array itself is fallible.
-  const size_t bytes = capacity * sizeof(Item);
-  if (ESP.getFreeHeap() < bytes + 64 * 1024 || ESP.getMaxAllocHeap() < bytes + 1024 ||
+  if (ESP.getFreeHeap() < bytes + CATALOG_PARSE_HEADROOM || ESP.getMaxAllocHeap() < bytes + 1024 ||
       !(items = makeUniqueNoThrow<Item[]>(capacity))) {
     LOG_ERR("PCAT", "Insufficient heap for %u catalog rows (%u bytes; free=%u maxAlloc=%u)",
             static_cast<unsigned>(capacity), static_cast<unsigned>(bytes), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
@@ -983,8 +990,11 @@ plugincatalogpaging::Paging PluginCatalogActivity::browsePaging() const {
 }
 
 void PluginCatalogActivity::fetchPageNow(const int newPage) {
+  LOG_INF("PCAT", "fetchPage %d start free=%u maxAlloc=%u", newPage, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   if (!manifest.isXmlList()) page = newPage;
-  if (!fetchBrowseResponse() || !parseBrowseResponse()) return;
+  if (!fetchBrowseResponse()) return;
+  LOG_INF("PCAT", "fetchPage %d downloaded free=%u maxAlloc=%u", newPage, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+  if (!parseBrowseResponse()) return;
   nav.reset();
   state = State::BROWSING;
   requestUpdate();
