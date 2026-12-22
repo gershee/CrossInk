@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Apply Sunlight Fading Fix to the first screen after a restart, such as when leaving Font Manager on X3 and X4 (#1043).
+
 ## [v2.1.0] - 2026-12-14
 
 ### Added
