@@ -1460,6 +1460,9 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, b
   renderer.begin();
   renderer.setViewableInsets(HalScreenCalibration::load());
   display.setInverted(SETTINGS.screenInverted != 0);
+  // setup() can paint before the first loop() runs (e.g. Home after a silent
+  // restart), so apply the fading fix before any initial display refresh.
+  renderer.setFadingFix(SETTINGS.fadingFix && CrossPointSettings::fadingFixSupported());
   // FreeInkUI headers need more than 4 KB once the render loop and nested
   // screen builders share the task stack. Some S3 network flows can render a
   // parent screen before their deferred Wi-Fi child is promoted, so their
