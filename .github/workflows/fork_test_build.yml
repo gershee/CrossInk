@@ -1,0 +1,30 @@
+name: X3 test build
+on:
+  push:
+    branches: [test/rc2-fading-fix]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+      - uses: ./.github/actions/setup-platformio
+        with:
+          cache-scope: default
+      - name: Build
+        env:
+          CROSSINK_RELEASE_VERSION: "1"
+          CROSSINK_RC_BRANCH: "2.1.0"
+          CROSSINK_RC_HASH: fadefix
+        run: |
+          printf '[crossink]\nversion = 2.1.0-RC\n' > platformio.local.ini
+          pio run -j1 -e default
+          ls -l .pio/build/default/*.bin
+      - uses: actions/upload-artifact@v7
+        with:
+          name: x3-fadefix
+          path: .pio/build/default/firmware-x3-x4-*.bin
+          if-no-files-found: error
